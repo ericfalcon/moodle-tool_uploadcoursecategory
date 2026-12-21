@@ -9,10 +9,11 @@ override or complete the file with default values.
 Maintained fork
 ===============
 
-This is a maintained fork of the original plugin by Piers Harding
-(https://github.com/piersharding/moodle-tool_uploadcoursecategory),
-which is no longer actively maintained. This fork adds support for
-Moodle 5.x and IOMAD.
+This is the maintained continuation of the original plugin by
+Piers Harding (https://github.com/piersharding/moodle-tool_uploadcoursecategory).
+The original repository was archived by its owner on 18 March 2026 and
+is now read-only. This fork adds support for Moodle 5.x and IOMAD;
+please report issues and send pull requests here.
 
 Supported versions: Moodle and IOMAD 4.0 to 5.3
 (tested on IOMAD 5.1 and Moodle 5.3).
