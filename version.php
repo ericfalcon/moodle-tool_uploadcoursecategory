@@ -24,9 +24,9 @@
  */
 defined('MOODLE_INTERNAL') || die;
 
-$plugin->version   = 2025122101;
+$plugin->version   = 2025122102;
 $plugin->requires  = 2022041900;          // Moodle 4.0.
-$plugin->supported = [400, 501];          // Moodle 4.0 to 5.1.
+$plugin->supported = [400, 503];          // Moodle 4.0 to 5.3.
 $plugin->component = 'tool_uploadcoursecategory';
 $plugin->maturity  = MATURITY_STABLE;
-$plugin->release   = '5.1.0';
+$plugin->release   = '5.3.0';
