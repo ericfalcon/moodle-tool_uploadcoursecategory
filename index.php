@@ -23,13 +23,13 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-require('../../../config.php');
+require(__DIR__ . '/../../../config.php');
 require_once($CFG->libdir.'/adminlib.php');
 require_once($CFG->libdir.'/csvlib.class.php');
 require_once($CFG->dirroot.'/course/lib.php');
 require_once($CFG->libdir . '/filelib.php');
-require_once('locallib.php');
-require_once('coursecategory_form.php');
+require_once(__DIR__ . '/locallib.php');
+require_once(__DIR__ . '/coursecategory_form.php');
 
 $iid         = optional_param('iid', '', PARAM_INT);
 $previewrows = optional_param('previewrows', 10, PARAM_INT);
@@ -291,7 +291,8 @@ if ($formdata = $mform2->is_cancelled()) {
             if ($DB->record_exists('course_categories', ['idnumber' => $coursecategory->idnumber])) {
                 $upt->track('status', get_string('idnumbernotunique', 'tool_uploadcoursecategory'), 'error');
                 $upt->track('idnumber', $errorstr, 'error');
-                $error = true;
+                $coursecategorieserrors++;
+                continue;
             }
         }
         $categories[] = $coursecategory->name;
@@ -402,16 +403,20 @@ if ($formdata = $mform2->is_cancelled()) {
                 ['name' => trim($coursecategory->oldname), 'parent' => $coursecategory->oldparent])) {
                 $upt->track('id', $oldcoursecategory->id, 'normal', false);
                 require_capability('moodle/category:manage', get_category_or_system_context((int)$oldcoursecategory->parent));
-                $DB->set_field('course_categories', 'name', $coursecategory->name, ['id' => $oldcoursecategory->id]);
+                $renamedata = ['name' => $coursecategory->name];
                 // Update hierarchy pointer if necessary.
                 if ($coursecategory->parent != $coursecategory->oldparent) {
                     require_capability('moodle/category:manage', get_category_or_system_context((int)$coursecategory->parent));
-                    $parentcat = $DB->get_record('course_categories', ['id' => $coursecategory->parent]);
-                    $coursecategory->id = $oldcoursecategory->id;
-                    move_category($coursecategory, $parentcat);
-                    $existingcategory->context = context_coursecat::instance($oldcoursecategory->id);
-                    $existingcategory->context->mark_dirty();
+                    $renamedata['parent'] = $coursecategory->parent;
                 }
+                try {
+                    core_course_category::get($oldcoursecategory->id, MUST_EXIST, true)->update($renamedata);
+                } catch (moodle_exception $e) {
+                    $upt->track('status', $e->getMessage(), 'error');
+                    $renameerrors++;
+                    continue;
+                }
+                $oldcoursecategory = $DB->get_record('course_categories', ['id' => $oldcoursecategory->id], '*', MUST_EXIST);
                 $upt->track('name', '', 'normal', false);   // Clear previous.
                 $upt->track('name', s($oldname).'-->'.s($coursecategory->name), 'info');
                 $upt->track('status', $strcoursecategoryrenamed);
@@ -475,9 +480,9 @@ if ($formdata = $mform2->is_cancelled()) {
                 false
             );
 
-            $existingcategory->timemodified = time();
             // Do NOT mess with timecreated or firstaccess here!.
             $doupdate = false;
+            $changes = [];
 
             if ($updatetype != CC_UPDATE_NOCHANGES) {
                 foreach ($stdfields as $column) {
@@ -507,25 +512,24 @@ if ($formdata = $mform2->is_cancelled()) {
                             $upt->track($column, s($existingcategory->$column).'-->'.s($coursecategory->$column), 'info', false);
                         }
                         $existingcategory->$column = $coursecategory->$column;
+                        $changes[$column] = $coursecategory->$column;
                         $doupdate = true;
                     }
                 }
             }
 
             if ($doupdate) {
-                // We want only courses that were really updated.
-                $DB->update_record('course_categories', $existingcategory);
-                $existingcategory->context = context_coursecat::instance($existingcategory->id);
-                $existingcategory->context->mark_dirty();
-                fix_course_sortorder();
+                // We want only categories that were really updated.
+                // The core API purges caches and triggers the course_category_updated event.
+                try {
+                    core_course_category::get($existingcategory->id, MUST_EXIST, true)->update($changes);
+                } catch (moodle_exception $e) {
+                    $upt->track('status', $e->getMessage(), 'error');
+                    $coursecategorieserrors++;
+                    continue;
+                }
                 $upt->track('status', $strcoursecategoryupdated);
                 $coursecategoriesupdated++;
-
-                $event = \core\event\course_category_updated::create([
-                    'objectid' => $existingcategory->id,
-                    'context' => $existingcategory->context,
-                ]);
-                $event->trigger();
 
                 if ($bulk == CC_BULK_UPDATED || $bulk == CC_BULK_ALL) {
                     if (!in_array($coursecategory->id, $SESSION->bulk_coursecategories)) {
@@ -546,18 +550,21 @@ if ($formdata = $mform2->is_cancelled()) {
             }
 
         } else {
-            // Save the new course to the database.
-            $coursecategory->timemodified = time();
-            $coursecategory->timecreated  = time();
-
-
-            // Create course - insert_record ignores any extra properties.
+            // Save the new category to the database using the core API
+            // (sets path/depth, creates the context, purges caches and triggers the event).
+            require_capability('moodle/category:manage', get_category_or_system_context((int)$coursecategory->parent));
+            $newdata = [
+                'name' => $coursecategory->name,
+                'parent' => $coursecategory->parent,
+            ];
+            foreach (['description', 'idnumber', 'theme', 'visible'] as $field) {
+                if (isset($coursecategory->$field)) {
+                    $newdata[$field] = $coursecategory->$field;
+                }
+            }
             try {
-                $coursecategory->sortorder = 999;
-                $coursecategory->id = $DB->insert_record('course_categories', $coursecategory);
-                $coursecategory->context = context_coursecat::instance($coursecategory->id);
-                $coursecategory->context->mark_dirty();
-                fix_course_sortorder();
+                $newcategory = core_course_category::create($newdata);
+                $coursecategory->id = $newcategory->id;
             } catch (moodle_exception $e) {
                 $upt->track('status', $e->getMessage(), 'error');
                 $coursecategorieserrors++;
@@ -643,10 +650,10 @@ while ($linenum <= $previewrows && $fields = $cir->next()) {
     if (isset($rowcols['name'])) {
         $stdname = clean_param($rowcols['name'], PARAM_MULTILANG);
         if ($rowcols['name'] !== $stdname) {
-            $rowcols['status'][] = get_string('invalidnameupload');
+            $rowcols['status'][] = get_string('invalidvalue', 'tool_uploadcoursecategory', 'name');
         }
-        if ($coursecategoryid = $DB->get_field('course_categories', 'id', ['name' => $stdname])) {
-            $rowcols['name'] = html_writer::link(new moodle_url('/course/view.php', ['id' => $coursecategoryid]),
+        if ($coursecategoryid = $DB->get_field('course_categories', 'id', ['name' => $stdname], IGNORE_MULTIPLE)) {
+            $rowcols['name'] = html_writer::link(new moodle_url('/course/index.php', ['categoryid' => $coursecategoryid]),
                 $rowcols['name']);
         }
     } else {
