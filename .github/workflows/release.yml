@@ -1,0 +1,84 @@
+name: Release
+
+# Builds the installable plugin ZIP and publishes a GitHub release
+# when version.php (or the release notes) change on master, or on demand.
+on:
+  push:
+    branches: [master]
+    paths:
+      - version.php
+      - release-notes/**
+      - .github/workflows/release.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: PHP syntax check
+        run: |
+          find . -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 php -l
+
+      - name: Read plugin version
+        id: meta
+        run: |
+          version=$(sed -nE "s/^\\\$plugin->version *= *([0-9]+);.*/\1/p" version.php)
+          release=$(sed -nE "s/^\\\$plugin->release *= *'([^']+)';.*/\1/p" version.php)
+          if [ -z "$version" ] || [ -z "$release" ]; then
+            echo "Cannot read \$plugin->version or \$plugin->release from version.php" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+          echo "tag=v$release" >> "$GITHUB_OUTPUT"
+          read -r from to < <(sed -nE "s/^\\\$plugin->supported *= *\[ *([0-9]+) *, *([0-9]+) *\];.*/\1 \2/p" version.php)
+          if [ -n "$from" ] && [ -n "$to" ]; then
+            echo "supported=Moodle/IOMAD $((from / 100)).$((from % 100)) à $((to / 100)).$((to % 100))" >> "$GITHUB_OUTPUT"
+          else
+            echo "supported=Moodle/IOMAD" >> "$GITHUB_OUTPUT"
+          fi
+          echo "Plugin version $version, release $release"
+
+      - name: Check whether the release already exists
+        id: exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${{ steps.meta.outputs.tag }}" >/dev/null 2>&1; then
+            echo "Release ${{ steps.meta.outputs.tag }} already exists: nothing to do."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build plugin ZIP
+        if: steps.exists.outputs.skip == 'false'
+        id: zip
+        run: |
+          zip="tool_uploadcoursecategory_${{ steps.meta.outputs.version }}.zip"
+          git archive --format=zip --prefix=uploadcoursecategory/ -o "$zip" HEAD
+          unzip -l "$zip"
+          unzip -l "$zip" | grep -q ' uploadcoursecategory/version.php$'
+          echo "file=$zip" >> "$GITHUB_OUTPUT"
+
+      - name: Publish release
+        if: steps.exists.outputs.skip == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${{ steps.meta.outputs.tag }}"
+          notes="release-notes/$tag.md"
+          if [ -f "$notes" ]; then
+            notesarg=(--notes-file "$notes")
+          else
+            notesarg=(--generate-notes)
+          fi
+          gh release create "$tag" "${{ steps.zip.outputs.file }}" \
+            --target "$GITHUB_SHA" \
+            --title "$tag (${{ steps.meta.outputs.version }}) – ${{ steps.meta.outputs.supported }}" \
+            "${notesarg[@]}"
