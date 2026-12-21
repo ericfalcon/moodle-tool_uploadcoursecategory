@@ -1,44 +1,52 @@
 moodle-tool_uploadcoursecategory
 ================================
 
-Is a Moodle admin/tools plugin for uploading course categories
-in much the same way that admin/tools/uploaduser works for users.
-These plugins became available from Moodle 2.2x and onwards, as
-this is when the admin/tools framework first appeared.
+A Moodle admin tool for uploading course categories from a CSV file,
+in much the same way that admin/tool/uploaduser works for users.
+It can add, update, rename and delete categories, and lets you
+override or complete the file with default values.
 
-https://gitorious.org/moodle-tool_uploadcoursecategory
+Maintained fork
+===============
 
-There is also a bulk course upload function available at https://gitorious.org/moodle-tool_uploadcourse
+This is a maintained fork of the original plugin by Piers Harding
+(https://github.com/piersharding/moodle-tool_uploadcoursecategory),
+which is no longer actively maintained. This fork adds support for
+Moodle 5.x and IOMAD.
 
-This takes CSV files as input and enables override or augmentation
-with default parameter values.
+Supported versions: Moodle and IOMAD 4.0 to 5.3
+(tested on IOMAD 5.1 and Moodle 5.3).
 
-All the usual add,updated,rename, and delete functions.
+Releases: https://github.com/ericfalcon/moodle-tool_uploadcoursecategory/releases
+Issues:   https://github.com/ericfalcon/moodle-tool_uploadcoursecategory/issues
 
-General installation proceedures are here:
-http://docs.moodle.org/20/en/Installing_contributed_modules_or_plugins
+Installation
+============
 
-The basic process is:
-Download from the releases page eg: https://github.com/piersharding/moodle-tool_uploadcoursecategory/releases/tag/Moodle3.x
-unpack the file with unzip
-This will give you a directory called uploadcoursecategory
-Move this directory and rename it into it's final position:
-mv moodle-tool_uploadcoursecategory-moodle-tool_uploadcoursecategory <Moodle dirroot>/admin/tool/uploadcoursecategory
+From the Moodle web interface (recommended):
+1. Download tool_uploadcoursecategory_<version>.zip from the releases page.
+2. Go to Site administration > Plugins > Install plugins.
+3. Upload the ZIP file, then follow the steps to upgrade the database.
 
-Moodle 5.1 and later (5.2, 5.3...): the code lives in the "public" sub-directory, so the
-plugin must go into <Moodle dirroot>/public/admin/tool/uploadcoursecategory
-(Moodle 4.x and 5.0: <Moodle dirroot>/admin/tool/uploadcoursecategory).
+Manually:
+Unzip the release file. It contains a directory called uploadcoursecategory.
+Move it into place:
+- Moodle 5.1 and later: <Moodle dirroot>/public/admin/tool/uploadcoursecategory
+- Moodle 4.x and 5.0:   <Moodle dirroot>/admin/tool/uploadcoursecategory
+Then log in as admin to run the upgrade.
 
-Supported Moodle versions: 4.0 to 5.3 (tested on IOMAD 5.1 and Moodle 5.3).
-
-Alternatively you can use git:
-cd <Moodle dirroot>/admin/tool
-git clone git@gitorious.org:moodle-tool_uploadcoursecategory/moodle-tool_uploadcoursecategory.git uploadcoursecategory
+With git (Moodle 5.1 and later; use admin/tool for 4.x and 5.0):
+cd <Moodle dirroot>/public/admin/tool
+git clone https://github.com/ericfalcon/moodle-tool_uploadcoursecategory.git uploadcoursecategory
 
 Be careful about leaving the .git directory in your live environment.
 
-Point your browser at Moodle, and login as admin.  This should kick off
-the upgrade so that Moodle can now recognise the new plugin.
+The tool is then available under Site administration > Courses >
+Upload course categories.
+
+Releases are built by GitHub Actions: changing $plugin->version and
+$plugin->release in version.php on master (with release notes in
+release-notes/v<release>.md) publishes a new release with its ZIP.
 
 CSV File format
 ===============
@@ -71,12 +79,9 @@ category hierarchy needs to be specified as a '/' delimited string eg:
 
 
 
-This was inspired in part by a need for a complimentary function for uploading
-courses (as for users) for the the NZ MLE tools for Identity and
-Access Managment (synchronising users with the School SMS):
-https://gitorious.org/pla-udi
-and
-https://gitorious.org/pla-udi/mle_ide_tools
+This was originally inspired by a need for a complementary function for
+uploading courses (as for users) for the NZ MLE tools for Identity and
+Access Management (synchronising users with the School SMS).
 
 
 Copyright (C) Piers Harding 2012 and beyond, All rights reserved
