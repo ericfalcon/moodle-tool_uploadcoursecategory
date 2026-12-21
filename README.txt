@@ -25,6 +25,12 @@ This will give you a directory called uploadcoursecategory
 Move this directory and rename it into it's final position:
 mv moodle-tool_uploadcoursecategory-moodle-tool_uploadcoursecategory <Moodle dirroot>/admin/tool/uploadcoursecategory
 
+Moodle 5.1 and later: the code lives in the "public" sub-directory, so the
+plugin must go into <Moodle dirroot>/public/admin/tool/uploadcoursecategory
+(Moodle 4.x and 5.0: <Moodle dirroot>/admin/tool/uploadcoursecategory).
+
+Supported Moodle versions: 4.0 to 5.1.
+
 Alternatively you can use git:
 cd <Moodle dirroot>/admin/tool
 git clone git@gitorious.org:moodle-tool_uploadcoursecategory/moodle-tool_uploadcoursecategory.git uploadcoursecategory

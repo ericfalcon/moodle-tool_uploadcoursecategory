@@ -32,6 +32,7 @@ $string['encoding'] = 'Encoding';
 $string['errors'] = 'Errors';
 $string['nochanges'] = 'No changes';
 $string['pluginname'] = 'Course category upload';
+$string['privacy:metadata'] = 'The Course category upload plugin does not store any personal data.';
 $string['renameerrors'] = 'Rename errors';
 $string['requiredtemplate'] = 'Required. You may use template syntax here (%l = lastname, %f = firstname, %u = coursename). See help for details and examples.';
 $string['rowpreviewnum'] = 'Preview rows';
